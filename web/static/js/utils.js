@@ -27,6 +27,16 @@ export function fmtPercent(value, digits = 1) {
   return `${Number(value).toFixed(digits)}%`;
 }
 
+export function fmtFlops(tflops) {
+  if (tflops === null || tflops === undefined || Number.isNaN(Number(tflops))) return "—";
+  const value = Number(tflops);
+  if (!Number.isFinite(value) || value <= 0) return "—";
+  if (value >= 1) return `${value.toFixed(2)} TFLOPS`;
+  if (value >= 1e-3) return `${(value * 1e3).toFixed(2)} GFLOPS`;
+  if (value >= 1e-6) return `${(value * 1e6).toFixed(1)} MFLOPS`;
+  return `${value.toExponential(2)} TFLOPS`;
+}
+
 export function fmtBytes(bytes) {
   if (!bytes || Number(bytes) <= 0) return "—";
   const units = ["B", "KB", "MB", "GB", "TB"];

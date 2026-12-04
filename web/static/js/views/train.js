@@ -10,6 +10,7 @@ import {
   escapeHtml,
   fmtDate,
   fmtDuration,
+  fmtFlops,
   fmtLoss,
   fmtNumber,
   fmtPercent,
@@ -30,6 +31,11 @@ function configLabel(run) {
   return run.config_file || "train.py 默认配置";
 }
 
+function displayEvent(run) {
+  const text = String(run?.last_event || "—");
+  return text.replace(/,\s*mfu\s+[-+]?(?:\d+\.?\d*|\.\d+)%/i, "");
+}
+
 function maxIter(run) {
   return run.progress?.max_iters ?? run.effective_config?.max_iters ?? null;
 }
@@ -43,14 +49,8 @@ function etaSeconds(run) {
   return (remaining * timeMs) / 1000;
 }
 
-function speedLabel(run) {
-  const timeMs = Number(run.progress?.time_ms);
-  if (!Number.isFinite(timeMs) || timeMs <= 0) return "—";
-  return `${(1000 / timeMs).toFixed(2)} it/s`;
-}
-
-function statCard(label, value, sub = "", valueClass = "") {
-  return `<div class="stat-card">
+function statCard(label, value, sub = "", valueClass = "", title = "") {
+  return `<div class="stat-card" ${title ? `title="${escapeHtml(title)}"` : ""}>
     <div class="stat-label">${escapeHtml(label)}</div>
     <div class="stat-value ${valueClass}">${value}</div>
     ${sub ? `<div class="stat-sub">${escapeHtml(sub)}</div>` : ""}
@@ -68,13 +68,18 @@ function renderStats(run) {
   const p = run.progress || {};
   const max = maxIter(run);
   const eta = etaSeconds(run);
+  const throughput = p.tokens_per_sec ? `${fmtTokens(p.tokens_per_sec)} tok/s` : "—";
+  const compute = p.tflops ? fmtFlops(p.tflops) : "—";
+  const rateSub = p.time_ms
+    ? `${fmtNumber(p.tokens_per_iter)} tok/step · ${fmtNumber(p.time_ms, 2)} ms`
+    : "等待训练计时";
   return `<div class="stat-grid">
     ${statCard("当前步数", `<span class="mono">${fmtNumber(p.iter)}</span>${max ? `<span class="muted" style="font-size:12px;font-weight:500"> / ${fmtNumber(max)}</span>` : ""}`, `${fmtPercent(max ? (Number(p.iter || 0) / Number(max)) * 100 : 0)} 完成`)}
     ${statCard("训练 loss", escapeHtml(fmtLoss(p.last_loss)), "latest iter", "accent")}
     ${statCard("验证 loss", escapeHtml(fmtLoss(p.eval_val_loss)), "latest eval")}
     ${statCard("最佳 val loss", escapeHtml(fmtLoss(p.best_val_loss)), "本次运行")}
-    ${statCard("速度", escapeHtml(speedLabel(run)), p.time_ms ? `${fmtNumber(p.time_ms, 2)} ms / iter` : "")}
-    ${statCard("MFU", escapeHtml(fmtPercent(p.mfu, 2)), "model flops utilization")}
+    ${statCard("吞吐量", escapeHtml(throughput), rateSub, "", "实际训练吞吐：tokens 数 / 单步耗时")}
+    ${statCard("估算算力", escapeHtml(compute), "按 tokens/s 估算", "accent", "模型 FLOPs × tokens/s，不是硬件峰值利用率")}
     ${statCard("已用时间", escapeHtml(fmtDuration(p.elapsed)), run.started_at ? `开始于 ${fmtDate(run.started_at)}` : "")}
     ${statCard("预计剩余", escapeHtml(eta === null ? "—" : fmtDuration(eta)), run.status === "running" ? "按最近速度估算" : "")}
   </div>`;
@@ -401,8 +406,9 @@ export function renderRunDetail(view, runId) {
         <div class="meta-item-card"><div class="label">设备 / dtype</div><div class="value mono">${escapeHtml(cfg.device || "—")} / ${escapeHtml(cfg.dtype || "—")}</div></div>
         <div class="meta-item-card"><div class="label">max_iters</div><div class="value mono">${fmtNumber(cfg.max_iters)}</div></div>
         <div class="meta-item-card"><div class="label">每步 token</div><div class="value mono">${fmtTokens(run.progress?.tokens_per_iter)}</div></div>
+        <div class="meta-item-card"><div class="label">参数量</div><div class="value mono" id="overview-param-count">${run.progress?.param_count ? fmtNumber(run.progress.param_count) : "—"}</div></div>
         <div class="meta-item-card"><div class="label">检查点</div><div class="value mono" id="overview-checkpoint">${run.checkpoint_exists ? "已保存" : "尚未保存"}</div></div>
-        <div class="meta-item-card"><div class="label">最近事件</div><div class="value mono" id="overview-last-event">${escapeHtml(run.last_event || "—")}</div></div>
+        <div class="meta-item-card"><div class="label">最近事件</div><div class="value mono" id="overview-last-event">${escapeHtml(displayEvent(run))}</div></div>
       </div>
       <div class="field" style="margin-top:16px">
         <span>启动命令</span>
@@ -469,8 +475,10 @@ export function renderRunDetail(view, runId) {
     if (actionsNode) actionsNode.innerHTML = runActions(meta, { compact: true });
     const checkpointNode = view.querySelector("#overview-checkpoint");
     if (checkpointNode) checkpointNode.textContent = meta.checkpoint_exists ? "已保存" : "尚未保存";
+    const paramNode = view.querySelector("#overview-param-count");
+    if (paramNode) paramNode.textContent = meta.progress?.param_count ? fmtNumber(meta.progress.param_count) : "—";
     const lastEventNode = view.querySelector("#overview-last-event");
-    if (lastEventNode) lastEventNode.textContent = meta.last_event || "—";
+    if (lastEventNode) lastEventNode.textContent = displayEvent(meta);
     const errorNode = view.querySelector("#overview-error");
     if (errorNode) {
       errorNode.hidden = !meta.error;

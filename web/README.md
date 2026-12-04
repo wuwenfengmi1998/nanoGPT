@@ -66,7 +66,7 @@ pip install fastapi uvicorn psutil
 - 新运行的 `out_dir` 默认带时间戳，避免覆盖已有检查点
 - 启动 / 停止 / 从检查点继续训练
 - 同时只允许一个训练任务，避免显存争抢
-- 实时 loss 曲线、训练进度、ETA、MFU、日志
+- 实时 loss 曲线、训练进度、吞吐量、估算算力、日志
 - 运行记录保存在 `runs/`，刷新页面或重启服务后仍可查看
 
 ### 采样
@@ -127,6 +127,20 @@ runs/                  # 控制台生成的运行记录（gitignore）
 
 - 如果进程仍存活且命令行匹配，自动重新接管
 - 如果进程已经结束，会根据退出码 / 日志内容标记为 `completed`、`stopped`、`failed` 或 `interrupted`
+
+### 吞吐量与算力估算
+
+界面展示的“估算算力”不是 MFU，也不是硬件峰值利用率，而是根据实际训练速度估算的模型计算量：
+
+```text
+tokens_per_sec = tokens_per_iter / (time_ms / 1000)
+flops_per_token = 6 × 参数量 + 12 × n_layer × n_embd × block_size
+TFLOPS = flops_per_token × tokens_per_sec / 1e12
+```
+
+参数量来自训练日志中的 `number of parameters`。因此这个数值可以跨设备比较，也不依赖硬编码的 A100 峰值。
+
+界面不再展示 MFU；原始训练日志仍保留 nanoGPT 自己输出的 `mfu` 字段，方便调试，但不作为控制台指标。
 
 ### 停止训练
 

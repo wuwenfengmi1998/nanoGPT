@@ -6,6 +6,7 @@ from pathlib import Path
 from web.manager import (
     RunState,
     _apply_record_to_progress,
+    _refresh_derived_metrics,
     _tokens_per_iter,
     parse_log_line,
 )
@@ -32,6 +33,26 @@ class LogParserTests(unittest.TestCase):
         tokens = parse_log_line("tokens per iteration will be: 524,288")
         self.assertEqual(tokens["tokens"], 524288)
         self.assertEqual(parse_log_line("Traceback (most recent call last):")["type"], "traceback")
+
+    def test_parameter_count(self):
+        record = parse_log_line("number of parameters: 10.65M")
+        self.assertEqual(record["type"], "params")
+        self.assertAlmostEqual(record["params_m"], 10.65)
+
+    def test_derived_throughput_and_tflops(self):
+        progress = {"tokens_per_iter": 16384}
+        _apply_record_to_progress(progress, {"type": "params", "params_m": 10.0})
+        _apply_record_to_progress(
+            progress,
+            {"type": "iter", "iter": 1, "loss": 2.0, "time_ms": 100.0, "mfu": 0},
+        )
+        _refresh_derived_metrics(
+            progress,
+            {"n_layer": 6, "n_embd": 384, "block_size": 256},
+        )
+        self.assertAlmostEqual(progress["tokens_per_sec"], 163840)
+        expected_flops = (6 * 10_000_000 + 12 * 6 * 384 * 256) * 163840 / 1e12
+        self.assertAlmostEqual(progress["tflops"], expected_flops, places=5)
 
     def test_nan_and_ansi(self):
         record = parse_log_line("\x1b[32miter 1: loss nan, time 2.0ms, mfu -100.00%\x1b[0m")

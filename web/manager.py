@@ -41,6 +41,7 @@ EVAL_RE = re.compile(
 )
 CKPT_RE = re.compile(r"^saving checkpoint to (.+)$")
 TOKENS_RE = re.compile(r"tokens per iteration will be: ([\d,]+)")
+PARAMS_RE = re.compile(r"^number of parameters: ([0-9.]+)M$")
 TRACEBACK_RE = re.compile(r"(Traceback \(most recent call last\)|^\w*(Error|Exception):)")
 
 
@@ -113,6 +114,10 @@ def parse_log_line(line: str) -> dict[str, Any] | None:
     match = TOKENS_RE.search(clean)
     if match:
         return {"type": "tokens", "tokens": int(match.group(1).replace(",", ""))}
+
+    match = PARAMS_RE.match(clean)
+    if match:
+        return {"type": "params", "params_m": _safe_float(match.group(1))}
 
     if TRACEBACK_RE.search(clean):
         return {"type": "traceback"}
@@ -384,6 +389,9 @@ class RunManager:
                 "time_ms": None,
                 "mfu": None,
                 "tokens_per_iter": _tokens_per_iter(effective),
+                "param_count": None,
+                "tokens_per_sec": None,
+                "tflops": None,
             },
             resumed_from=resumed_from,
         )
@@ -639,19 +647,7 @@ class RunManager:
         record = parse_log_line(line)
         if record:
             record["t"] = _now()
-            if record["type"] == "iter":
-                with state.lock:
-                    _apply_record(state, record)
-                    state.dirty = True
-            elif record["type"] == "eval":
-                with state.lock:
-                    _apply_record(state, record)
-                    state.dirty = True
-            elif record["type"] == "tokens":
-                with state.lock:
-                    _apply_record(state, record)
-                    state.dirty = True
-            elif record["type"] == "ckpt":
+            if record["type"] in ("iter", "eval", "tokens", "ckpt", "params"):
                 with state.lock:
                     _apply_record(state, record)
                     state.dirty = True
@@ -785,6 +781,8 @@ class RunManager:
                         self._write_meta_locked(state)
             elif not state.metrics_path.exists() or state.metrics_path.stat().st_size == 0:
                 self._rebuild_metrics(state)
+            else:
+                self._backfill_derived(state)
 
     def _state_from_meta(self, data: dict[str, Any], meta_path: Path) -> RunState | None:
         try:
@@ -829,6 +827,9 @@ class RunManager:
             "time_ms": None,
             "mfu": None,
             "tokens_per_iter": _tokens_per_iter(state.effective_config),
+            "param_count": None,
+            "tokens_per_sec": None,
+            "tflops": None,
         }
         records: list[dict[str, Any]] = []
         traceback_seen = False
@@ -849,6 +850,7 @@ class RunManager:
                             _apply_record_to_progress(progress, record)
             except Exception:
                 pass
+        _refresh_derived_metrics(progress, state.effective_config)
         metrics_path = state.metrics_path
         tmp_path = metrics_path.with_suffix(".jsonl.tmp")
         try:
@@ -866,6 +868,41 @@ class RunManager:
             state.traceback_seen = traceback_seen
             state.dirty = True
             self._write_meta_locked(state)
+
+    def _backfill_derived(self, state: RunState) -> None:
+        """为旧运行记录补参数量，并重新计算吞吐/算力。"""
+        if state.kind != "train":
+            return
+        progress = state.progress
+        before = (
+            progress.get("param_count"),
+            progress.get("tokens_per_sec"),
+            progress.get("tflops"),
+        )
+        changed = False
+        if not progress.get("param_count") and state.log_path.is_file():
+            try:
+                with open(state.log_path, "r", encoding="utf-8", errors="replace") as fh:
+                    for index, raw_line in enumerate(fh):
+                        if index > 5000:
+                            break
+                        record = parse_log_line(raw_line)
+                        if record and record["type"] == "params":
+                            _apply_record_to_progress(progress, record)
+                            changed = True
+                            break
+            except Exception:
+                pass
+        _refresh_derived_metrics(progress, state.effective_config)
+        after = (
+            progress.get("param_count"),
+            progress.get("tokens_per_sec"),
+            progress.get("tflops"),
+        )
+        if changed or before != after:
+            with state.lock:
+                state.dirty = True
+                self._write_meta_locked(state)
 
     @staticmethod
     def _tail_start_offset(log_path: Path) -> int:
@@ -986,6 +1023,7 @@ class RunManager:
 
 def _apply_record(state: RunState, record: dict[str, Any]) -> None:
     _apply_record_to_progress(state.progress, record)
+    _refresh_derived_metrics(state.progress, state.effective_config)
     if record["type"] == "ckpt":
         state.progress["last_checkpoint_at"] = _now()
     if record["type"] == "traceback":
@@ -1011,6 +1049,37 @@ def _apply_record_to_progress(progress: dict[str, Any], record: dict[str, Any]) 
             progress["best_val_loss"] = val if best is None else min(best, val)
     elif rtype == "tokens":
         progress["tokens_per_iter"] = record.get("tokens")
+    elif rtype == "params":
+        params_m = _safe_float(record.get("params_m"))
+        if params_m is not None and params_m > 0:
+            progress["param_count"] = int(round(params_m * 1_000_000))
+
+
+def _refresh_derived_metrics(progress: dict[str, Any], effective_config: dict[str, Any]) -> None:
+    """根据实际 tokens 和耗时计算吞吐量、估算训练算力。"""
+    tokens = _safe_float(progress.get("tokens_per_iter"))
+    time_ms = _safe_float(progress.get("time_ms"))
+    if tokens is None or time_ms is None or time_ms <= 0:
+        progress["tokens_per_sec"] = None
+        progress["tflops"] = None
+        return
+
+    tokens_per_sec = tokens / (time_ms / 1000.0)
+    progress["tokens_per_sec"] = round(tokens_per_sec, 2)
+
+    params = _safe_float(progress.get("param_count"))
+    if params is None or params <= 0:
+        progress["tflops"] = None
+        return
+
+    flops_per_token = 6.0 * params
+    n_layer = _safe_int(effective_config.get("n_layer"))
+    n_embd = _safe_int(effective_config.get("n_embd"))
+    block_size = _safe_int(effective_config.get("block_size"))
+    if n_layer and n_embd and block_size:
+        flops_per_token += 12.0 * n_layer * n_embd * block_size
+    progress["flops_per_token"] = round(flops_per_token, 2)
+    progress["tflops"] = round(flops_per_token * tokens_per_sec / 1e12, 8)
 
 
 def _reached_max_iters(state: RunState) -> bool:
