@@ -9,7 +9,25 @@
 
 ## 启动
 
-在项目根目录，用已经安装好 PyTorch 的 Python 环境启动：
+在项目根目录一键启动：
+
+```bash
+./start_web.sh
+```
+
+脚本会自动选择 `gsv` 环境的 Python、检查依赖、寻找可用端口（默认 8000，被占用时尝试 8001-8010），并在服务就绪后打开浏览器。按 `Ctrl+C` 停止。
+
+macOS 上也可以直接在 Finder 双击 `start_web.command`。
+
+常用参数：
+
+```bash
+./start_web.sh --port 8010      # 指定端口
+./start_web.sh --no-browser     # 不自动打开浏览器
+NANOGPT_PYTHON=/path/to/python ./start_web.sh
+```
+
+手动启动方式：
 
 ```bash
 cd /path/to/nanoGPT

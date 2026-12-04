@@ -109,10 +109,10 @@ No relving thee post mose the wear
 这个仓库附带一个本地 Web 控制台，可以启动/停止训练、实时查看 loss 和日志、准备数据集、管理检查点，以及从检查点采样。训练和采样都作为独立子进程运行，关闭浏览器不会中断训练。
 
 ```sh
-python web/server.py --port 8000
+./start_web.sh
 ```
 
-然后打开 <http://127.0.0.1:8000>。控制台默认只监听本机，使用已经安装好 PyTorch 的 Python 环境启动即可。详细说明见 [web/README.md](web/README.md)。
+然后打开 <http://127.0.0.1:8000>。脚本会自动选择 Python 环境、检查依赖并寻找可用端口；也可以手动运行 `python web/server.py --port 8000`。控制台默认只监听本机。详细说明见 [web/README.md](web/README.md)。
 
 ## 复现 GPT-2
 
