@@ -104,6 +104,16 @@ No relving thee post mose the wear
 
 最后，在 Apple Silicon MacBook 上并使用较新的 PyTorch 版本时，请务必加上 `--device=mps`（“Metal Performance Shaders”的缩写）；这样 PyTorch 会使用片上 GPU，可以*显著*加速训练（2-3 倍），并允许你使用更大的网络。更多信息见 [Issue 28](https://github.com/karpathy/nanoGPT/issues/28)。
 
+## Web 控制台
+
+这个仓库附带一个本地 Web 控制台，可以启动/停止训练、实时查看 loss 和日志、准备数据集、管理检查点，以及从检查点采样。训练和采样都作为独立子进程运行，关闭浏览器不会中断训练。
+
+```sh
+python web/server.py --port 8000
+```
+
+然后打开 <http://127.0.0.1:8000>。控制台默认只监听本机，使用已经安装好 PyTorch 的 Python 环境启动即可。详细说明见 [web/README.md](web/README.md)。
+
 ## 复现 GPT-2
 
 更严肃的深度学习从业者可能更想复现 GPT-2 的结果。那我们就开始吧——首先对数据集做 tokenize，这里用的是 [OpenWebText](https://openwebtext2.readthedocs.io/en/latest/)，它是对 OpenAI（未公开的）WebText 的开源复现：

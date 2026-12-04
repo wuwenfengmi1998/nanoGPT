@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>nanoGPT 控制台</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%235eead4'/%3E%3Cstop offset='1' stop-color='%2338bdf8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%230b0e14'/%3E%3Cpath d='M18 46V18h6l16 19V18h6v28h-6L24 27v19z' fill='url(%23g)'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#/train" aria-label="nanoGPT 控制台首页">
+        <span class="brand-mark">n</span>
+        <span class="brand-text">
+          <strong>nanoGPT</strong>
+          <small>control deck</small>
+        </span>
+      </a>
+
+      <nav class="side-nav" aria-label="主导航">
+        <a href="#/train" data-nav="train" aria-label="训练" title="训练"><span class="nav-icon" data-icon="train"></span><span>训练</span></a>
+        <a href="#/sample" data-nav="sample" aria-label="采样" title="采样"><span class="nav-icon" data-icon="sample"></span><span>采样</span></a>
+        <a href="#/configs" data-nav="configs" aria-label="配置" title="配置"><span class="nav-icon" data-icon="config"></span><span>配置</span></a>
+        <a href="#/data" data-nav="data" aria-label="数据" title="数据"><span class="nav-icon" data-icon="data"></span><span>数据</span></a>
+        <a href="#/checkpoints" data-nav="checkpoints" aria-label="检查点" title="检查点"><span class="nav-icon" data-icon="checkpoint"></span><span>检查点</span></a>
+        <a href="#/system" data-nav="system" aria-label="系统" title="系统"><span class="nav-icon" data-icon="system"></span><span>系统</span></a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <span class="version-pill" id="server-version">v—</span>
+        <span class="local-pill" title="默认只监听本机">LOCAL</span>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="breadcrumb-root">nanoGPT</span>
+          <span class="breadcrumb-sep">/</span>
+          <span id="breadcrumb">训练</span>
+        </div>
+        <div class="topbar-right">
+          <span class="device-badge" id="device-badge">
+            <span class="device-dot"></span><span>检测环境…</span>
+          </span>
+          <a class="active-run-badge" id="active-run-badge" href="#/train" hidden></a>
+          <button class="icon-btn theme-toggle" id="theme-toggle" title="切换深色/浅色主题" aria-label="切换主题"></button>
+        </div>
+      </header>
+
+      <main class="view" id="view">
+        <div class="boot-skeleton">
+          <div class="skeleton skeleton-title"></div>
+          <div class="skeleton skeleton-line"></div>
+          <div class="skeleton skeleton-card"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="toast-root" class="toast-stack" aria-live="polite"></div>
+  <noscript><div class="noscript">需要启用 JavaScript 才能使用控制台。</div></noscript>
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>
