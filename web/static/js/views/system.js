@@ -110,7 +110,7 @@ ${escapeHtml(serverCommand)}</pre>
             <li>训练和采样都以独立子进程运行；关闭浏览器不会停止训练。</li>
             <li>同一时间只允许一个训练任务，避免显存/内存争抢。</li>
             <li>训练只在 <code>eval_interval</code> 评估时保存检查点，停止可能丢失最近一段进度。</li>
-            <li>服务重启后会自动接回仍在运行的训练进程；<code>runs/</code> 里保留了日志和指标。</li>
+            <li>服务重启后会自动接回仍在运行的训练进程；<code>data/out/runs/</code> 里保留了日志和指标。</li>
             <li>OpenWebText 数据准备需要很大的磁盘空间，页面会在空间不足时提示。</li>
             <li>删除检查点不可恢复，操作前需要输入目录名确认。</li>
           </ul>

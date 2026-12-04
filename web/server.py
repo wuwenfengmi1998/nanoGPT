@@ -33,7 +33,7 @@ from web.sampling import SampleConflict, SampleError, SampleManager
 
 VERSION = "1.0.0"
 STATIC_DIR = Path(__file__).resolve().parent / "static"
-RUNS_DIR = Path(os.environ.get("NANOGPT_RUNS_DIR", str(ROOT / "runs"))).resolve()
+RUNS_DIR = Path(os.environ.get("NANOGPT_RUNS_DIR", str(ROOT / "data" / "out" / "runs"))).resolve()
 RUNS_DIR.mkdir(parents=True, exist_ok=True)
 
 manager = RunManager(ROOT, RUNS_DIR)
@@ -52,6 +52,15 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="nanoGPT 控制台", version=VERSION, lifespan=lifespan)
+
+
+@app.middleware("http")
+async def no_stale_assets(request: Request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    if path == "/" or path.startswith("/api/") or path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 # ---------------------------------------------------------------------------

@@ -22,9 +22,9 @@ from web import configlib
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 DATASET_SCRIPTS = {
-    "shakespeare_char": "data/shakespeare_char/prepare.py",
-    "shakespeare": "data/shakespeare/prepare.py",
-    "openwebtext": "data/openwebtext/prepare.py",
+    "shakespeare_char": "data/in/shakespeare_char/prepare.py",
+    "shakespeare": "data/in/shakespeare/prepare.py",
+    "openwebtext": "data/in/openwebtext/prepare.py",
 }
 
 OPENWEBTEXT_REQUIRED_BYTES = 65 * 1024**3
@@ -191,7 +191,7 @@ class RunManager:
 
     def __init__(self, root: Path, runs_dir: Path | None = None):
         self.root = Path(root).resolve()
-        self.runs_dir = Path(runs_dir or (self.root / "runs")).resolve()
+        self.runs_dir = Path(runs_dir or (self.root / "data" / "out" / "runs")).resolve()
         self.runs_dir.mkdir(parents=True, exist_ok=True)
         self.python = os.environ.get("NANOGPT_PYTHON") or sys.executable
         self._states: dict[str, RunState] = {}
@@ -954,8 +954,9 @@ class RunManager:
             raise RunValidationError("out_dir 必须位于项目目录内") from exc
         if not rel.parts:
             raise RunValidationError("out_dir 不能是项目根目录")
-        if rel.parts[0] in {".git", "data", "web", "config", "assets"}:
-            raise RunValidationError(f"不能使用 {rel.parts[0]}/ 作为输出目录")
+        allowed_root = Path("data") / "out"
+        if rel == allowed_root or allowed_root not in rel.parents:
+            raise RunValidationError("out_dir 必须位于 data/out/ 下")
         if resolved.exists() and not resolved.is_dir():
             raise RunValidationError("out_dir 已存在且不是目录")
         return rel.as_posix()
@@ -963,7 +964,7 @@ class RunManager:
     def _missing_dataset_files(self, dataset: str) -> list[str]:
         if not dataset:
             return ["dataset"]
-        data_dir = self.root / "data" / dataset
+        data_dir = self.root / "data" / "in" / dataset
         missing = []
         for filename in ("train.bin", "val.bin"):
             if not (data_dir / filename).is_file():

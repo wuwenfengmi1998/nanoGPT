@@ -32,7 +32,7 @@ ctx = nullcontext() if device_type == 'cpu' else torch.amp.autocast(device_type=
 # 数据加载初始化
 if real_data:
     dataset = 'openwebtext'
-    data_dir = os.path.join('data', dataset)
+    data_dir = os.path.join('data', 'in', dataset)
     train_data = np.memmap(os.path.join(data_dir, 'train.bin'), dtype=np.uint16, mode='r')
     def get_batch(split):
         data = train_data # 注意：基准测试脚本中忽略 split

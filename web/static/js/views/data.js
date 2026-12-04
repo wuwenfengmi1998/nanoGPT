@@ -75,7 +75,7 @@ export function renderData(view) {
         ${blocked ? `<div class="warning-box" style="margin-top:12px">${icon("alert", 17)}<div><span class="box-title">磁盘空间不足</span><br>${escapeHtml(item.block_reason || "")}</div></div>` : ""}
         ${lastJob && !job ? `<div class="dataset-last-job">上次任务：${statusBadge(lastJob.status)} <a href="#/train/${encodeURIComponent(lastJob.id)}">查看日志</a> · ${escapeHtml(fmtDate(lastJob.ended_at))}</div>` : ""}
         <div class="dataset-footer">
-          <span class="dataset-tokens">${item.script_exists ? `data/${escapeHtml(item.name)}/prepare.py` : "缺少 prepare.py"}</span>
+          <span class="dataset-tokens">${item.script_exists ? `${escapeHtml(item.path)}/prepare.py` : "缺少 prepare.py"}</span>
           ${action}
         </div>
       </div>
@@ -96,7 +96,7 @@ export function renderData(view) {
             <span class="pill">${fmtPercent(freePercent)} 可用</span>
           </div>
           <div style="margin-top:12px">${progressBar(freePercent)}</div>
-          <div class="progress-meta"><span>data/ 下的文件不会提交到 git</span><span>OpenWebText 预计需要约 70GB</span></div>
+          <div class="progress-meta"><span>data/in 和 data/out 下的生成文件不会提交到 git</span><span>OpenWebText 预计需要约 70GB</span></div>
         </div>
       </section>
       <div class="dataset-grid">

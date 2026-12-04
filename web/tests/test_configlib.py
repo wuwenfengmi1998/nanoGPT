@@ -31,7 +31,8 @@ class ConfigLibTests(unittest.TestCase):
                 "learning_rate": 1,
                 "compile": False,
                 "device": "mps",
-                "out_dir": "runs/unit-test-out",
+                "out_dir": "data/out/unit-test-out",
+                "eval_interval": 1,
             },
             "python",
         )
@@ -43,6 +44,13 @@ class ConfigLibTests(unittest.TestCase):
         self.assertIn("--max_iters=5", command)
         self.assertTrue(any(arg.startswith("--device=") for arg in command))
         self.assertEqual(warnings, [])
+
+    def test_no_checkpoint_warning(self):
+        _, _, warnings = configlib.build_effective(
+            None,
+            {"max_iters": 100, "eval_interval": 250, "always_save_checkpoint": False},
+        )
+        self.assertTrue(any("不会保存检查点" in warning for warning in warnings))
 
     def test_unknown_key_rejected(self):
         with self.assertRaises(configlib.ConfigError):

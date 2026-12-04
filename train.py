@@ -32,7 +32,7 @@ from model import GPTConfig, GPT
 # -----------------------------------------------------------------------------
 # 默认配置值，旨在 OpenWebText 上训练 gpt2（124M）
 # I/O
-out_dir = 'out'
+out_dir = 'data/out/out'
 eval_interval = 2000
 log_interval = 1
 eval_iters = 200
@@ -112,7 +112,7 @@ ptdtype = {'float32': torch.float32, 'bfloat16': torch.bfloat16, 'float16': torc
 ctx = nullcontext() if device_type == 'cpu' else torch.amp.autocast(device_type=device_type, dtype=ptdtype)
 
 # 简陋的数据加载器
-data_dir = os.path.join('data', dataset)
+data_dir = os.path.join('data', 'in', dataset)
 def get_batch(split):
     # 按照以下讨论，我们每个批次都重新创建 np.memmap 以避免内存泄漏：
     # https://stackoverflow.com/questions/45132940/numpy-memmap-memory-usage-want-to-iterate-once/61472122#61472122

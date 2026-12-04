@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+DATA_IN = PROJECT_ROOT / "data" / "in"
 
 DATASETS: dict[str, dict[str, Any]] = {
     "shakespeare_char": {
@@ -36,7 +37,7 @@ def scan_datasets() -> dict[str, Any]:
     total = shutil.disk_usage(PROJECT_ROOT).total
     result = []
     for name, info in DATASETS.items():
-        data_dir = PROJECT_ROOT / "data" / name
+        data_dir = DATA_IN / name
         files = []
         sizes: dict[str, int] = {}
         for filename in OUTPUT_FILES:
@@ -54,7 +55,7 @@ def scan_datasets() -> dict[str, Any]:
             "title": info["title"],
             "description": info["description"],
             "download": info["download"],
-            "path": f"data/{name}",
+            "path": f"data/in/{name}",
             "ready": ready,
             "files": files,
             "tokens": {

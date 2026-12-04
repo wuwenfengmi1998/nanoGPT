@@ -37,7 +37,7 @@ pip install torch numpy transformers datasets tiktoken wandb tqdm
 如果你不是深度学习专业人士，只是想感受一下魔法、上手试试，最快的入门方式是在莎士比亚作品上训练一个字符级 GPT。首先，我们把它下载成一个（1MB 的）文件，并将原始文本转换成一大串整数：
 
 ```sh
-python data/shakespeare_char/prepare.py
+python data/in/shakespeare_char/prepare.py
 ```
 
 这会在该数据目录下生成 `train.bin` 和 `val.bin`。现在可以训练你的 GPT 了。模型大小很大程度上取决于你系统的计算资源：
@@ -48,10 +48,10 @@ python data/shakespeare_char/prepare.py
 python train.py config/train_shakespeare_char.py
 ```
 
-如果你看一眼这个配置，就会发现我们训练的 GPT 上下文长度最多 256 个字符、384 个特征通道，是一个 6 层 Transformer，每层有 6 个注意力头。在一张 A100 GPU 上，这次训练大约需要 3 分钟，最佳验证损失为 1.4697。根据配置，模型检查点会写入 `--out_dir` 指定的目录 `out-shakespeare-char`。因此训练结束后，我们可以把采样脚本指向该目录，从最佳模型采样：
+如果你看一眼这个配置，就会发现我们训练的 GPT 上下文长度最多 256 个字符、384 个特征通道，是一个 6 层 Transformer，每层有 6 个注意力头。在一张 A100 GPU 上，这次训练大约需要 3 分钟，最佳验证损失为 1.4697。根据配置，模型检查点会写入 `--out_dir` 指定的目录 `data/out/out-shakespeare-char`。因此训练结束后，我们可以把采样脚本指向该目录，从最佳模型采样：
 
 ```sh
-python sample.py --out_dir=out-shakespeare-char
+python sample.py --out_dir=data/out/out-shakespeare-char
 ```
 
 这会生成一些样本，例如：
@@ -88,7 +88,7 @@ python train.py config/train_shakespeare_char.py --device=cpu --compile=False --
 这里，由于我们在 CPU 而不是 GPU 上运行，必须同时设置 `--device=cpu`，并用 `--compile=False` 关闭 PyTorch 2.0 编译。这样评估得到的估计会更有噪声但更快（`--eval_iters=20`，从 200 降下来），上下文长度只有 64 个字符而不是 256 个，每次迭代的批次大小也只有 12 个样本而不是 64 个。我们还会使用一个小得多的 Transformer（4 层、4 个注意力头、128 的嵌入维度），并把迭代次数降到 2000（相应地，通常通过 `--lr_decay_iters` 让学习率衰减到 max_iters 附近）。因为网络非常小，我们也降低了正则化强度（`--dropout=0.0`）。这仍然只需要约 3 分钟，但损失只有 1.88，因此样本也更差，不过仍然很好玩：
 
 ```sh
-python sample.py --out_dir=out-shakespeare-char --device=cpu
+python sample.py --out_dir=data/out/out-shakespeare-char --device=cpu
 ```
 生成的样本大致如下：
 
@@ -119,7 +119,7 @@ No relving thee post mose the wear
 更严肃的深度学习从业者可能更想复现 GPT-2 的结果。那我们就开始吧——首先对数据集做 tokenize，这里用的是 [OpenWebText](https://openwebtext2.readthedocs.io/en/latest/)，它是对 OpenAI（未公开的）WebText 的开源复现：
 
 ```sh
-python data/openwebtext/prepare.py
+python data/in/openwebtext/prepare.py
 ```
 
 这会下载并 tokenize [OpenWebText](https://huggingface.co/datasets/openwebtext) 数据集。它会生成 `train.bin` 和 `val.bin`，其中以原始 uint16 字节的形式保存着一条连续的 GPT2 BPE token id 序列。然后就可以开始训练了。要复现 GPT-2（124M），你至少需要一台 8×A100 40GB 节点，并运行：
@@ -167,13 +167,13 @@ $ python train.py config/eval_gpt2_xl.py
 
 ## 微调
 
-微调与训练没有本质区别，我们只需要确保从预训练模型初始化，并用较小的学习率训练。要看一个在新文本上微调 GPT 的例子，请进入 `data/shakespeare` 并运行 `prepare.py`，它会下载 tiny shakespeare 数据集，并使用 GPT-2 的 OpenAI BPE tokenizer 将其转换为 `train.bin` 和 `val.bin`。与 OpenWebText 不同，这一步几秒钟就能跑完。微调耗时可能非常短，例如在单张 GPU 上只需几分钟。运行一个微调示例：
+微调与训练没有本质区别，我们只需要确保从预训练模型初始化，并用较小的学习率训练。要看一个在新文本上微调 GPT 的例子，请进入 `data/in/shakespeare` 并运行 `prepare.py`，它会下载 tiny shakespeare 数据集，并使用 GPT-2 的 OpenAI BPE tokenizer 将其转换为 `train.bin` 和 `val.bin`。与 OpenWebText 不同，这一步几秒钟就能跑完。微调耗时可能非常短，例如在单张 GPU 上只需几分钟。运行一个微调示例：
 
 ```sh
 python train.py config/finetune_shakespeare.py
 ```
 
-这会加载 `config/finetune_shakespeare.py` 中的配置参数覆盖（不过我并没有怎么调它们）。基本上，我们通过 `init_from` 从 GPT2 检查点初始化，然后照常训练，只是时间更短、学习率更小。如果内存不够，可以尝试减小模型规模（可选值为 `{'gpt2', 'gpt2-medium', 'gpt2-large', 'gpt2-xl'}`），或者减小 `block_size`（上下文长度）。最佳检查点（验证损失最低）会按照配置文件保存在 `out_dir` 目录中，例如默认的 `out-shakespeare`。然后你可以运行 `sample.py --out_dir=out-shakespeare`：
+这会加载 `config/finetune_shakespeare.py` 中的配置参数覆盖（不过我并没有怎么调它们）。基本上，我们通过 `init_from` 从 GPT2 检查点初始化，然后照常训练，只是时间更短、学习率更小。如果内存不够，可以尝试减小模型规模（可选值为 `{'gpt2', 'gpt2-medium', 'gpt2-large', 'gpt2-xl'}`），或者减小 `block_size`（上下文长度）。最佳检查点（验证损失最低）会按照配置文件保存在 `out_dir` 目录中，例如默认的 `data/out/out-shakespeare`。然后你可以运行 `sample.py --out_dir=data/out/out-shakespeare`：
 
 ```
 THEODORE:

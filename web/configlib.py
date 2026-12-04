@@ -338,6 +338,15 @@ def build_effective(config_file: str | None, overrides: dict[str, Any] | None) -
         warnings.append("max_iters 必须大于 0")
     if int(effective.get("eval_interval", 0)) <= 0:
         warnings.append("eval_interval 必须大于 0")
+    if (
+        not effective.get("eval_only")
+        and int(effective.get("max_iters", 0)) > 0
+        and int(effective.get("eval_interval", 0)) > int(effective.get("max_iters", 0))
+    ):
+        warnings.append(
+            f"max_iters ({effective.get('max_iters')}) 小于 eval_interval "
+            f"({effective.get('eval_interval')})，本次训练不会保存检查点"
+        )
     if int(effective.get("log_interval", 0)) <= 0:
         warnings.append("log_interval 必须大于 0")
     if int(effective.get("gradient_accumulation_steps", 0)) <= 0:

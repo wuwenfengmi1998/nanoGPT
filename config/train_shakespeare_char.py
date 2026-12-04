@@ -1,7 +1,7 @@
 # 训练一个迷你的字符级莎士比亚模型
 # 适合在 MacBook 等设备上调试和玩耍
 
-out_dir = 'out-shakespeare-char'
+out_dir = 'data/out/out-shakespeare-char'
 eval_interval = 250 # 保持较高频率，因为我们会过拟合
 eval_iters = 200
 log_interval = 10 # 不要打印得太频繁

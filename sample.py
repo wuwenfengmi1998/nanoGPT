@@ -10,7 +10,7 @@ from model import GPTConfig, GPT
 
 # -----------------------------------------------------------------------------
 init_from = 'resume' # 可以是 'resume'（从 out_dir 加载），也可以是 gpt2 变体（例如 'gpt2-xl'）
-out_dir = 'out' # 如果 init_from 不是 'resume' 则忽略
+out_dir = 'data/out/out' # 如果 init_from 不是 'resume' 则忽略
 start = "\n" # 或 "<|endoftext|>" 等。也可以指定文件，用法："FILE:prompt.txt"
 num_samples = 10 # 要采样的样本数量
 max_new_tokens = 500 # 每个样本生成的 token 数量
@@ -56,7 +56,7 @@ if compile:
 # 查找 meta pickle，以防数据集文件夹中提供了它
 load_meta = False
 if init_from == 'resume' and 'config' in checkpoint and 'dataset' in checkpoint['config']: # 较旧的检查点可能没有这些字段……
-    meta_path = os.path.join('data', checkpoint['config']['dataset'], 'meta.pkl')
+    meta_path = os.path.join('data', 'in', checkpoint['config']['dataset'], 'meta.pkl')
     load_meta = os.path.exists(meta_path)
 if load_meta:
     print(f"Loading meta from {meta_path}...")

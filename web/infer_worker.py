@@ -43,7 +43,7 @@ def load_tokenizer(checkpoint: dict, checkpoint_path: Path):
     config = checkpoint.get("config") or {}
     dataset = str(config.get("dataset") or "")
     if dataset:
-        meta_path = PROJECT_ROOT / "data" / dataset / "meta.pkl"
+        meta_path = PROJECT_ROOT / "data" / "in" / dataset / "meta.pkl"
         if meta_path.is_file():
             with open(meta_path, "rb") as fh:
                 meta = pickle.load(fh)
@@ -59,7 +59,7 @@ def load_tokenizer(checkpoint: dict, checkpoint_path: Path):
         if vocab_size and int(vocab_size) <= 1000:
             raise ValueError(
                 f"检查点看起来是字符级模型（vocab_size={vocab_size}），"
-                f"但找不到 data/{dataset}/meta.pkl，无法可靠地编码 prompt。"
+                f"但找不到 data/in/{dataset}/meta.pkl，无法可靠地编码 prompt。"
             )
 
     import tiktoken

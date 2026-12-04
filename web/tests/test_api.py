@@ -54,7 +54,7 @@ class ApiSmokeTests(unittest.TestCase):
             json={
                 "config_file": "train_shakespeare_char.py",
                 "overrides": {
-                    "out_dir": "runs/__api-preview-test",
+                    "out_dir": "data/out/__api-preview-test",
                     "dataset": "shakespeare_char",
                     "device": "mps",
                     "compile": False,

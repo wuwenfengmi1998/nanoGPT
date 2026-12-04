@@ -36,6 +36,17 @@ function displayEvent(run) {
   return text.replace(/,\s*mfu\s+[-+]?(?:\d+\.?\d*|\.\d+)%/i, "");
 }
 
+function checkpointWarning(run) {
+  if (!run || run.kind !== "train" || run.checkpoint_exists || !TERMINAL.has(run.status)) return "";
+  const config = run.effective_config || {};
+  const maxIters = Number(config.max_iters || run.progress?.max_iters || 0);
+  const evalInterval = Number(config.eval_interval || 0);
+  if (maxIters > 0 && evalInterval > maxIters) {
+    return `本次训练没有保存检查点：max_iters=${maxIters} 小于 eval_interval=${evalInterval}。train.py 只在评估时保存检查点，请调小 eval_interval 或调大 max_iters 后重新训练。`;
+  }
+  return "本次训练没有保存检查点，可能因为验证损失没有改善，或者训练在首次评估前就结束了。";
+}
+
 function maxIter(run) {
   return run.progress?.max_iters ?? run.effective_config?.max_iters ?? null;
 }
@@ -310,6 +321,7 @@ export function renderRunDetail(view, runId) {
           <div class="run-stats" id="run-stats">${renderStats(run)}</div>
         </div>
       </section>
+      ${isPrepare ? "" : `<div id="checkpoint-warning" class="warning-box" style="margin-top:14px" ${checkpointWarning(run) ? "" : "hidden"}>${icon("alert", 17)}<div>${escapeHtml(checkpointWarning(run))}</div></div>`}
       <div id="reconnect-banner" class="warning-box" hidden>${icon("alert", 17)}<div><span class="box-title">实时连接断开</span><br>正在尝试重新连接，日志和曲线可能会暂停更新。</div></div>
       ${isPrepare ? "" : `<section class="card chart-card" style="margin-top:18px">
         <div class="chart-toolbar">
@@ -486,6 +498,13 @@ export function renderRunDetail(view, runId) {
         const message = errorNode.querySelector(".error-message");
         if (message) message.textContent = meta.error;
       }
+    }
+    const checkpointWarningNode = view.querySelector("#checkpoint-warning");
+    if (checkpointWarningNode) {
+      const warning = checkpointWarning(meta);
+      checkpointWarningNode.hidden = !warning;
+      const message = checkpointWarningNode.querySelector("div");
+      if (message) message.textContent = warning;
     }
     if (chart && maxIter(meta)) chart.setMaxIter(maxIter(meta));
     if (meta.status !== "running" && meta.status !== "stopping") {

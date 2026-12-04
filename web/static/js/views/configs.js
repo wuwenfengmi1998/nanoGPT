@@ -25,7 +25,7 @@ function template(system) {
   return `# 自定义 nanoGPT 配置
 # 在 Web 控制台中编辑，保存后可用于新建训练
 
-out_dir = 'out-custom'
+out_dir = 'data/out/out-custom'
 dataset = 'shakespeare_char'
 init_from = 'scratch'
 device = '${device}'

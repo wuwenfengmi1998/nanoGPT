@@ -67,12 +67,13 @@ pip install fastapi uvicorn psutil
 - 启动 / 停止 / 从检查点继续训练
 - 同时只允许一个训练任务，避免显存争抢
 - 实时 loss 曲线、训练进度、吞吐量、估算算力、日志
-- 运行记录保存在 `runs/`，刷新页面或重启服务后仍可查看
+- 如果 `max_iters < eval_interval`，训练预览会提示本次不会保存检查点
+- 运行记录保存在 `data/out/runs/`，刷新页面或重启服务后仍可查看
 
 ### 采样
 
-- 自动扫描项目内的 `ckpt.pt`
-- 读取 `data/<dataset>/meta.pkl` 支持字符级模型，否则回退 GPT-2 BPE
+- 自动扫描 `data/out`（以及根目录旧的 `out-*`）下的 `ckpt.pt`
+- 读取 `data/in/<dataset>/meta.pkl` 支持字符级模型，否则回退 GPT-2 BPE
 - 参数：prompt、样本数、最大新 token、temperature、top_k、seed、设备、dtype
 - 独立推理子进程，不阻塞 Web 服务，支持取消
 
@@ -85,8 +86,8 @@ pip install fastapi uvicorn psutil
 
 ### 数据集
 
-- 显示 `data/*` 下的文件、token 数和准备状态
-- 一键运行 `data/<name>/prepare.py`
+- 显示 `data/in/*` 下的文件、token 数和准备状态
+- 一键运行 `data/in/<name>/prepare.py`
 - 准备任务复用运行日志和 SSE 推送
 - OpenWebText 会检查磁盘空间并给出明确警告
 
@@ -99,6 +100,20 @@ pip install fastapi uvicorn psutil
 ## 目录
 
 ```text
+data/
+├── in/                    # 语料和 prepare.py
+│   ├── shakespeare_char/
+│   ├── shakespeare/
+│   └── openwebtext/
+└── out/                   # 所有训练输出（gitignore）
+    ├── out-shakespeare-char/
+    │   └── ckpt.pt
+    └── runs/              # 控制台运行记录
+        └── <run-id>/
+            ├── meta.json
+            ├── metrics.jsonl
+            └── train.log
+
 web/
 ├── server.py          # FastAPI 应用、API、SSE
 ├── manager.py         # 训练/数据准备进程、日志解析、持久化
@@ -109,21 +124,15 @@ web/
 ├── infer_worker.py    # 独立采样进程
 ├── static/            # 前端页面
 └── tests/             # unittest 测试
-
-runs/                  # 控制台生成的运行记录（gitignore）
-└── <run-id>/
-    ├── meta.json
-    ├── metrics.jsonl
-    └── train.log
 ```
 
 ## 实现说明
 
 ### 进程与日志
 
-训练进程的 `stdout/stderr` 直接写入 `runs/<id>/train.log`，控制台只负责 tail 文件。这样即使 Web 服务重启或退出，训练也不会因为管道无人读取而阻塞。
+训练进程的 `stdout/stderr` 直接写入 `data/out/runs/<id>/train.log`，控制台只负责 tail 文件。这样即使 Web 服务重启或退出，训练也不会因为管道无人读取而阻塞。
 
-服务启动时会扫描 `runs/`：
+服务启动时会扫描 `data/out/runs/`：
 
 - 如果进程仍存活且命令行匹配，自动重新接管
 - 如果进程已经结束，会根据退出码 / 日志内容标记为 `completed`、`stopped`、`failed` 或 `interrupted`

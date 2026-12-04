@@ -88,6 +88,16 @@ class ManagerUtilityTests(unittest.TestCase):
             offset = RunManager._tail_start_offset(path)
             self.assertEqual(offset, path.stat().st_size)
 
+    def test_output_directory_rules(self):
+        from web.manager import RunManager, RunValidationError
+
+        with tempfile.TemporaryDirectory() as tmp:
+            manager = RunManager(Path(tmp))
+            self.assertEqual(manager._validate_out_dir("data/out/run-a"), "data/out/run-a")
+            for invalid in ("out-old", "data/in/bad", "data/out", "../outside"):
+                with self.assertRaises(RunValidationError):
+                    manager._validate_out_dir(invalid)
+
     def test_state_meta_shape(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

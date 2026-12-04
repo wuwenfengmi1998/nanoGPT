@@ -16,7 +16,6 @@ SKIP_DIRS = {
     "env",
     "__pycache__",
     "node_modules",
-    "data",
     "web",
     "assets",
     ".trash",
@@ -34,19 +33,37 @@ def _sanitize(value: Any) -> Any:
 
 
 def iter_checkpoint_paths(root: Path):
+    """扫描 data/out，并兼容根目录下旧的 out-* 输出目录。"""
     root = Path(root)
-    for dirpath, dirnames, filenames in os.walk(root):
-        current = Path(dirpath)
-        dirnames[:] = [
-            name
-            for name in dirnames
-            if name not in SKIP_DIRS and not name.startswith(".")
-        ]
-        if current.name == "runs" and current.parent == root:
-            # runs/ 下可能有控制台训练的输出目录，但 .tmp 无需扫描
-            dirnames[:] = [name for name in dirnames if name != ".tmp"]
-        if "ckpt.pt" in filenames:
-            yield current / "ckpt.pt"
+    scan_roots: list[Path] = []
+    data_out = root / "data" / "out"
+    if data_out.is_dir():
+        scan_roots.append(data_out)
+    try:
+        scan_roots.extend(
+            sorted(
+                path
+                for path in root.iterdir()
+                if path.is_dir() and path.name.startswith("out")
+            )
+        )
+    except OSError:
+        pass
+
+    seen: set[Path] = set()
+    for scan_root in scan_roots:
+        for dirpath, dirnames, filenames in os.walk(scan_root):
+            current = Path(dirpath)
+            dirnames[:] = [
+                name
+                for name in dirnames
+                if name not in SKIP_DIRS and not name.startswith(".") and name != ".tmp"
+            ]
+            if "ckpt.pt" in filenames:
+                path = current / "ckpt.pt"
+                if path not in seen:
+                    seen.add(path)
+                    yield path
 
 
 class CheckpointStore:
@@ -101,7 +118,7 @@ class CheckpointStore:
             best = checkpoint.get("best_val_loss")
             if hasattr(best, "item"):
                 best = best.item()
-            meta_path = self.root / "data" / str(dataset) / "meta.pkl" if dataset else None
+            meta_path = self.root / "data" / "in" / str(dataset) / "meta.pkl" if dataset else None
             meta = {
                 "iter": int(checkpoint.get("iter_num") or 0),
                 "best_val_loss": _safe_float(best),
